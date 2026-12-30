@@ -399,3 +399,50 @@ dialog p {
     padding: 7px;
   }
 }
+
+#drop {
+  margin-top: 20px;
+  background: #edf3ff;
+  border: 1px dashed #a4baf7;
+  padding: 12px 16px;
+  border-radius: 12px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: #45577a;
+}
+#drop.over { outline: 3px solid var(--blue); }
+#source { flex: 1 1 190px; overflow-wrap: anywhere; }
+#save, summary, #events button { color: var(--blue); font-weight: 600; cursor: pointer; }
+#choose, #eventForm button {
+  background: var(--blue);
+  color: white;
+  padding: 9px 14px;
+  border-radius: 8px;
+}
+#error { color: #b3381a; overflow-wrap: anywhere; }
+#error:not(:empty) { margin-top: 10px; }
+#scenario, #eventForm { display: grid; align-items: center; gap: 16px; }
+#scenario { grid-template-columns: 1.2fr 1fr 1fr; margin-bottom: 18px; }
+#scenario p, #annotations, #events button { margin-top: 10px; }
+#scenario input[type=number] { width: 90px; }
+#slider { width: 100%; accent-color: var(--blue); display: block; margin-top: 10px; }
+#prediction { color: #18645b; font-weight: 600; line-height: 1.6; }
+#annotations { padding-top: 12px; border-top: 1px solid var(--line); }
+#eventForm { margin: 12px 0; grid-template-columns: 1fr 1.4fr auto; gap: 8px; }
+#eventForm .control { min-width: 0; width: 100%; }
+#events { max-height: 145px; overflow: auto; }
+#events button, .tip, .action { white-space: normal; text-align: left; }
+#issues, #events button, #watch, .tip, #scope { overflow-wrap: anywhere; }
+.tip { max-width: min(260px, 100%); max-height: 90%; overflow: hidden; }
+#service { max-width: 180px; }
+#watch h3 { flex-wrap: wrap; }
+.heading { flex-wrap: wrap; }
+@media(max-width: 850px) {
+  #scenario, #eventForm { grid-template-columns: 1fr; }
+  #service { max-width: 100%; }
+  .value { overflow-wrap: anywhere; }
+}
+
+#eventForm[hidden] { display: none; }
+
+.filters[hidden] { display: none; }

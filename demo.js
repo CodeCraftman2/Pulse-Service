@@ -35,6 +35,8 @@ export function demo() {
           day === 12 && i === 3 ? null : Math.round(50 + i * 24 + rate * 10000),
         cost_usd: day === 4 && i === 1 ? -5 : Math.round(requests * 0.06) / 100,
       }
+      if (day === 21 && service === 'inventory') row.event = 'Warehouse sync deployed'
+      if (day === 26 && service === 'inventory') row.event = 'Retry limit adjusted'
       rows.push(row)
       if (day === 11 && i === 2) rows.push({ ...row })
       if (day === 16 && i === 0)

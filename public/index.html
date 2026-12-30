@@ -25,17 +25,25 @@
         </div>
         <span class="divider"></span><span class="sub">Operations console</span>
         <button id="notes" class="plain" disabled>
-          Data notes <b id="count"></b>
+          Data quality <b id="count"></b>
         </button>
       </div>
     </header>
     <main class="wrap">
+      <section id="drop" class="row">
+        <button id="choose">↑ Upload JSON</button>
+        <input hidden type="file" id="file" accept=".json,application/json" />
+        <span id="source">Drop a JSON file here · Processed in this tab</span>
+        <label id="mergeLabel" hidden><input type="checkbox" id="merge" /> Merge into current data</label>
+        <button id="save" disabled>Download cleaned JSON ↓</button>
+      </section>
+      <p id="error" role="alert"></p>
       <section class="row heading">
         <div>
           <h1>Service overview</h1>
           <div id="scope">Loading usage…</div>
         </div>
-        <div class="row filters">
+        <div class="row filters" hidden>
           <select id="service" class="control" aria-label="Filter by service">
             <option value="">All services</option>
           </select>
@@ -70,9 +78,31 @@
               role="group"
               aria-label="Daily values, use left and right arrows to inspect"
             ></div>
+            <details id="annotations">
+              <summary id="eventTitle">Events</summary>
+              <form id="eventForm">
+                <select class="control" id="eventRow" aria-label="Service and date"></select>
+                <input class="control" id="eventText" aria-label="Event note" maxlength="160" placeholder="Deployment, incident or change" />
+                <button>Save note</button>
+              </form>
+              <small>One note per report. Clear and save to remove it. Download JSON to keep edits.</small>
+              <div id="events"></div>
+            </details>
           </article>
           <article id="watch"></article>
         </section>
+        <article id="scenario">
+          <div>
+            <h2>What if the error rate changed?</h2>
+            <p id="baseline"></p>
+          </div>
+          <div>
+            <label for="target">Target error rate (%)</label>
+            <input id="target" class="control" type="number" step="0.01" min="0" max="100" value="0.50" required />
+            <input type="range" id="slider" min="0" max="5" step="0.01" value="0.50" aria-label="Target error rate in percent" />
+          </div>
+          <output id="prediction" aria-live="polite"></output>
+        </article>
         <article class="breakdown">
           <div class="row">
             <h2>Service breakdown</h2>
@@ -91,7 +121,7 @@
             </table>
           </div>
           <footer>
-            * Partial data. Open Data notes for details. Peak p95 is the highest
+            * Partial data. Open Data quality for details. Peak p95 is the highest
             reported daily p95.
           </footer>
         </article>
@@ -99,12 +129,13 @@
     </main>
     <dialog id="quality">
       <div class="row">
-        <h2>Data notes</h2>
+        <h2>Data quality</h2>
         <form method="dialog">
           <button class="close" aria-label="Close">×</button>
         </form>
       </div>
       <p id="coverage"></p>
+      <p id="summary"></p>
       <div id="issues"></div>
     </dialog>
   </body>

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { demo } from './demo.js'
 import { clean } from './clean.js'
-import { totals, watchlist } from './public/metrics.js'
+import { totals, watchlist, simulate } from './public/metrics.js'
 
 const { rows, services, dates, issues } = clean(demo().reverse())
 
@@ -47,4 +47,23 @@ test('comparison detects degradation and skips incomplete windows', () => {
     ),
     [],
   )
+})
+
+test('daily imports preserve notes, expose calendar gaps and reject invalid counts', () => {
+  const first = { ...rows[0], date: '2026-01-01', event: 'Release' }
+  const last = { ...first, date: '2026-01-03', event: '' }
+  const merged = clean([{ ...first, event: '', errors: 0 }, last], [first])
+  assert.equal(merged.rows.length, 2)
+  assert.equal(merged.rows[0].event, 'Release')
+  assert.equal(merged.rows[0].errors, 0)
+  assert.deepEqual(merged.dates, ['2026-01-01','2026-01-02','2026-01-03'])
+  assert.ok(merged.issues.some(i => i.type === 'Missing day'))
+  assert.deepEqual(watchlist(merged.rows, merged.dates), [])
+  assert.throws(() => clean([{ ...first, errors: first.requests + 1 }]), /Row 1/)
+  assert.throws(() => clean([{ ...first, date: '2026-02-30' }]), /Row 1/)
+})
+
+test('fixed-traffic projections round to whole errors and work in either direction', () => {
+  assert.deepEqual(simulate(916560, 26150, 0.5), { projected: 4583, avoided: 21567 })
+  assert.deepEqual(simulate(1000, 10, 3), { projected: 30, avoided: -20 })
 })

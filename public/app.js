@@ -1,4 +1,7 @@
-import { totals, watchlist } from './metrics.js'
+import { clean } from './clean.js'
+import { totals, watchlist, simulate } from './metrics.js'
+
+const escapeHTML = text => text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 
 const $ = (id) => document.getElementById(id)
 const number = (n) => n.toLocaleString('en-US')
@@ -64,7 +67,7 @@ function render() {
     ),
   }))
   $('scope').textContent =
-    `${service.value || names.length + ' services'} · ${days(dates.length)} · ${rows.length} of ${expected} records`
+    `${service.value || names.length + (names.length === 1 ? ' service' : ' services')} · ${days(dates.length)} · ${rows.length} of ${expected} records`
   const sums = totals(rows, expected)
   const reported = daily.filter((d) => d.requests != null).length
   const details = {
@@ -81,26 +84,32 @@ function render() {
       <div class="value">${format(key, sums[key])}</div><small>${details[key]}</small></article>`,
     )
     .join('')
+  annotations()
+  scenario(sums)
   draw()
   attention()
   table()
 }
 
 function attention() {
-  const change = watchlist(rows, dates)[0]
+  const comparisons = watchlist(rows, dates)
+  const change = comparisons[0]
   const alert = change?.delta >= 0.5
-  let content = `<h2>${alert ? 'Needs attention' : 'Error rate comparison'}</h2>`
+  let content = '<h2>Morning report</h2>'
   if (!change)
     content +=
-      '<p>Choose at least two days with complete coverage for a comparison.</p>'
+      rows.length ? '<p>' + number(totals(rows).errors) + ' reported errors. Compare two complete days with traffic to spot a change.</p>' : '<p>No reports in this selection. Check data quality.</p>'
   else {
     const { name, size, before, after, delta } = change
     const recent = rows.filter((r) => dates.slice(-size).includes(r.date))
-    const failures = totals(recent.filter((r) => r.service === name)).errors
-    const share = Math.round((100 * failures) / totals(recent).errors)
-    const impact = `${number(failures)} errors in the last ${days(size)}${service.value ? '' : ` (${share}% of all errors)`}.`
-    content += `<h3 class="row">${name}<span class="delta" title="Error rate change in percentage points">${delta > 0 ? '+' : ''}${delta.toFixed(2)} pp</span></h3>
-      <p>${alert ? impact : 'No increase of 0.50 percentage points or more among comparable services.'}</p>`
+    const current = totals(recent.filter(r => r.service === name))
+    const { avoided } = simulate(current.requests, current.errors, before)
+    const impact = number(avoided) + ' estimated extra errors at current traffic versus the previous rate. Review events from ' + day(dates.at(-size)) + ' onward.'
+    content += '<h3 class="row">' + escapeHTML(name) + '<span class="delta">' +
+      (delta > 0 ? '+' : '') + delta.toFixed(2) + ' pp</span></h3>'
+    content += '<p>' + (alert ? impact : 'No increase of 0.50 percentage points or more among comparable services.') + '</p>'
+    content += '<small>' + comparisons.length + ' of ' + services.length + ' services compared · ' +
+      comparisons.filter(c => c.delta >= 0.5).length + ' flagged</small>'
     const bar = (
       label,
       n,
@@ -112,7 +121,7 @@ function attention() {
       bar('Last ' + days(size), after, alert ? '#fa8057' : '#315cf6')
   }
   if (service.value || change)
-    content += `<button class="action">${service.value ? 'View all services' : 'Inspect ' + change.name} →</button>`
+    content += `<button class="action">${service.value ? 'View all services' : 'Inspect ' + escapeHTML(change.name)} →</button>`
   $('watch').innerHTML = content
   const action = document.querySelector('.action')
   if (action)
@@ -154,7 +163,7 @@ function table() {
   document.querySelector('tbody').innerHTML =
     filtered
       .map(
-        (s) => `<tr><td><button class="service">${s.name}</button></td>
+        (s) => `<tr><td><button class="service">${escapeHTML(s.name)}</button></td>
       <td>${format('requests', s.requests)}${s.partial ? ' *' : ''}</td><td>${format('requests', s.errors)}</td>
       <td><strong>${format('rate', s.rate)}</strong></td>
       <td>${s.peak == null ? '—' : number(s.peak) + ' ms'}${s.missingLatency ? ' *' : ''}</td>
@@ -187,8 +196,6 @@ let cursor = 0,
 function graph(key, width, height) {
   const { color } = metrics[key]
   const values = daily.map((d) => d[key]).filter((v) => v != null)
-  if (!values.length)
-    return '<text x="50%" y="50%" text-anchor="middle">No reported values</text>'
   const left = 55,
     right = width - 23,
     bottom = height - 30,
@@ -197,6 +204,15 @@ function graph(key, width, height) {
     daily.length === 1
       ? (left + right) / 2
       : left + ((right - left) * i) / (daily.length - 1)
+  xAt = x
+  let markers = ''
+  const eventDates = new Set(rows.filter(r => r.event).map(r => r.date))
+  dates.forEach((date, i) => {
+    if (eventDates.has(date))
+      markers += '<g stroke="#7046bb"><path stroke-dasharray="4 4" d="M' + x(i) + ' 10V' + bottom + '"/><circle fill="#7046bb" cx="' + x(i) + '" cy="7" r="4"/></g>'
+  })
+  if (!values.length)
+    return markers + '<text x="50%" y="50%" text-anchor="middle">No reported values</text>'
   const high = Math.max(...values),
     low = Math.min(...values)
   const base = Math.max(0, low - (high - low) * 0.22)
@@ -206,7 +222,6 @@ function graph(key, width, height) {
       : high + (high - low) * 0.12
   const y = (v) => bottom - ((v - base) / (ceiling - base)) * (bottom - top)
   let svg = `<defs><linearGradient id="fill" x2="0%" y2="100%"><stop stop-color="${color}" stop-opacity=".21"/><stop offset="100%" stop-color="${color}" stop-opacity=".01"/></linearGradient></defs>`
-  xAt = x
   const label = (x, y, t, anchor) =>
     `<text x="${x}" y="${y}" fill="#69778f" text-anchor="${anchor}" font-size="12">${t}</text>`
   for (let i = 0; i <= 4; i++) {
@@ -246,7 +261,7 @@ function graph(key, width, height) {
     if (d[key] != null && incomplete(d, key))
       svg += `<circle cx="${x(i)}" cy="${y(d[key])}" r="4" stroke="${color}" fill="white" stroke-width="2"/>`
   })
-  return svg
+  return svg + markers
 }
 
 function draw() {
@@ -269,6 +284,10 @@ function inspect(index) {
   const d = daily[cursor],
     tip = plot.lastElementChild
   tip.innerHTML = `${day(d.date)} · ${metrics[active].tab}<br><b>${format(active, d[active])}</b>${incomplete(d, active) ? ' (partial)' : ''}`
+  for (const r of rows) {
+    if (r.date === d.date && r.event)
+      tip.append(document.createElement('br'), r.service + ' · ' + r.event)
+  }
   tip.hidden = false
   tip.style.left =
     Math.min(xAt(cursor) + 6, plot.clientWidth - tip.offsetWidth) + 'px'
@@ -289,44 +308,171 @@ plot.onkeydown = (e) => {
   }
 }
 
-async function init() {
-  const res = await fetch('/api/usage')
-  if (!res.ok) throw Error('Usage unavailable')
-  data = await res.json()
-  if (data.demo) {
-    document.querySelector('.sub').textContent = 'Synthetic demo'
-    document.querySelector('h1').textContent += ' · Demo'
+function scenario(sums) {
+  $('baseline').textContent = sums.requests
+    ? number(sums.errors) + ' errors across ' + number(sums.requests) + ' reported requests. Traffic stays fixed.'
+    : 'No traffic in this selection.'
+  const target = $('target'), slider = $('slider')
+  function update() {
+    const value = target.valueAsNumber
+    if (!target.validity.valid) {
+      $('prediction').textContent = 'Enter 0–100 with up to two decimal places.'
+      return
+    }
+    slider.max = Math.max(5, Math.ceil(sums.rate || 0), Math.ceil(value))
+    slider.value = value
+    const { projected, avoided } = simulate(sums.requests, sums.errors, value)
+    $('prediction').textContent = !sums.requests ? 'Select a period with requests.'
+      : number(projected) + ' projected errors · ' + (avoided === 0 ? 'no change'
+        : number(Math.abs(avoided)) + (avoided > 0 ? ' fewer' : ' more'))
   }
-  $('coverage').textContent =
-    `${data.sourceCount} source rows yielded ${data.rows.length} usable records across the full snapshot.`
+  target.oninput = update
+  slider.oninput = () => {
+    target.value = slider.value
+    update()
+  }
+  update()
+}
+
+function annotations() {
+  const select = $('eventRow'), input = $('eventText')
+  const ordered = [...rows].sort((a,b) => b.date.localeCompare(a.date))
+  const options = document.createDocumentFragment()
+  const list = $('events')
+  list.replaceChildren()
+  ordered.forEach((r, i) => {
+    const title = r.date + ' · ' + r.service
+    options.append(new Option(title, i))
+    if (!r.event) return
+    const button = document.createElement('button')
+    button.textContent = title + ' — ' + r.event
+    button.onclick = () => {
+      select.value = i
+      select.onchange()
+      inspect(dates.indexOf(r.date))
+      input.focus()
+    }
+    list.append(button)
+  })
+  select.replaceChildren(options)
+  select.onchange = () => { input.value = ordered[select.value]?.event || '' }
+  select.onchange()
+  $('eventForm').hidden = !ordered.length
+  $('eventTitle').textContent = list.childElementCount + ' events' + (ordered.length ? ' · Add or edit a note' : ' · No records')
+  $('eventForm').onsubmit = e => {
+    e.preventDefault()
+    const row = ordered[select.value]
+    if (!row) return
+    if (input.value.trim()) row.event = input.value.trim()
+    else delete row.event
+    const index = select.value
+    annotations()
+    draw()
+    select.value = index
+    select.onchange()
+    inspect(dates.indexOf(row.date))
+  }
+}
+
+function show(snapshot, label) {
+  data = snapshot
+  document.querySelector('.sub').textContent = data.demo ? 'Synthetic demo' : 'Operations console'
+  $('source').textContent = label + ' · Drop JSON here · Local to this tab'
+  $('mergeLabel').hidden = data.demo
+  $('merge').checked = false
+  $('error').textContent = ''
+  $('query').value = ''
+  $('annotations').open = false
+  service.replaceChildren(new Option('All services', ''))
+  for (const name of data.services) service.add(new Option(name, name))
   start.min = data.dates[0]
   end.max = data.dates.at(-1)
   start.value = from = start.min
   end.value = to = end.max
-  data.services.forEach((name) => service.add(new Option(name, name)))
+  const expected = data.services.length * data.dates.length
+  $('coverage').textContent = data.sourceCount + (data.sourceCount === 1 ? ' incoming row' : ' incoming rows') + (data.merged ? ' merged' : '') +
+    ' · ' + data.rows.length + ' of ' + expected + ' service-days reported (' +
+    percent(100 * data.rows.length / expected) + ' coverage).'
+  const counts = new Map()
+  $('issues').replaceChildren()
+  for (const issue of data.issues) {
+    counts.set(issue.type, (counts.get(issue.type) || 0) + 1)
+    const p = document.createElement('p')
+    p.textContent = [issue.date, issue.service, issue.message].join(' · ')
+    $('issues').append(p)
+  }
+  $('summary').textContent = [...counts].map(([type, n]) => type + ': ' + n).join(' · ') || 'No issues found.'
   $('count').textContent = data.issues.length
-  $('issues').innerHTML = data.issues
-    .map((i) => `<p><b>${day(i.date)} · ${i.service}</b><br>${i.message}</p>`)
-    .join('')
-  $('notes').disabled = false
-  $('notes').onclick = () => $('quality').showModal()
-  // Ignore a date while it is still being typed or falls outside the snapshot.
-  start.onchange = end.onchange = () => {
-    if (!start.validity.valid || !end.validity.valid) return
-    from = start.value
-    to = end.value
-    render()
-  }
-  $('reset').onclick = () => {
-    start.value = from = start.min
-    end.value = to = end.max
-    render()
-  }
+  $('notes').disabled = $('save').disabled = false
+  document.querySelector('.filters').hidden = false
   $('dashboard').hidden = false
   render()
-  new ResizeObserver(draw).observe(plot)
 }
-init().catch((error) => {
-  $('scope').textContent = 'Unable to load usage. Refresh to retry.'
-  console.error(error)
+
+$('notes').onclick = () => $('quality').showModal()
+start.onchange = end.onchange = () => {
+  if (!start.validity.valid || !end.validity.valid) return
+  from = start.value
+  to = end.value
+  render()
+}
+$('reset').onclick = () => {
+  start.value = from = start.min
+  end.value = to = end.max
+  render()
+}
+$('save').onclick = () => {
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(data.rows, null, 2)], {type:'application/json'}))
+  link.download = 'service-usage.json'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+}
+
+let revision = 0
+async function upload(files) {
+  const current = ++revision
+  if (!data) $('scope').textContent = 'Upload service usage to begin.'
+  const previous = $('merge').checked && !data?.demo ? data?.rows : undefined
+  try {
+    if (files.length !== 1 || !/\.json$/i.test(files[0].name))
+      throw Error('Choose one .json file.')
+    const file = files[0]
+    if (file.size > 5 * 1024 * 1024) throw Error('Choose a file up to 5 MB.')
+    const text = await file.text()
+    if (current !== revision) return
+    show(clean(JSON.parse(text), previous), (previous ? 'Merged · ' : '') + file.name)
+  } catch (error) {
+    if (current === revision)
+      $('error').textContent = error instanceof SyntaxError ? 'Invalid JSON. Check brackets, commas and quotes.' : error.message
+  }
+}
+$('choose').onclick = () => $('file').click()
+$('file').onchange = e => {
+  if (e.target.files.length) upload(e.target.files)
+  e.target.value = ''
+}
+const drop = $('drop')
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over') }
+drop.ondragleave = () => drop.classList.remove('over')
+drop.ondrop = e => {
+  e.preventDefault()
+  drop.classList.remove('over')
+  upload(e.dataTransfer.files)
+}
+
+new ResizeObserver(() => { if (daily) draw() }).observe(plot)
+async function init() {
+  const res = await fetch('/api/usage')
+  if (!res.ok) throw Error('Usage unavailable')
+  const snapshot = await res.json()
+  if (revision) return
+  if (snapshot.error) {
+    $('scope').textContent = snapshot.error
+    return
+  }
+  show(snapshot, snapshot.demo ? 'Synthetic demo' : 'service-usage.json')
+}
+init().catch(() => {
+  if (!data) $('scope').textContent = 'Unable to load usage. Upload JSON to begin.'
 })

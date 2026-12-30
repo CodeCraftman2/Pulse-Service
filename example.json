@@ -1,0 +1,21 @@
+[
+  {
+    "date": "2026-01-01",
+    "service": "checkout",
+    "region": "us-east",
+    "requests": 1000,
+    "errors": 10,
+    "p95_ms": 220,
+    "cost_usd": 3.5
+  },
+  {
+    "date": "2026-01-02",
+    "service": "checkout",
+    "region": "us-east",
+    "requests": 2000,
+    "errors": 60,
+    "p95_ms": 240,
+    "cost_usd": 5,
+    "event": "Checkout release"
+  }
+]

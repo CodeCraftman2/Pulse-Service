@@ -1,43 +1,31 @@
 # Pulse
 
-A morning dashboard for reviewing service volume, reliability and cost. Built with Node.js, browser JavaScript and SVG.
+Review service reliability, traffic and cost from daily JSON reports. Requires Node.js 20+ and npm. No install step, account or API key.
 
-## Run locally
+## Run
 
-With Node.js 20+ and npm, run `npm start` from the repository root and open [Pulse](http://127.0.0.1:3000). No install step or API key is required. Set `PORT` to change the port.
+Run **npm start** from this folder and open [Pulse](http://127.0.0.1:3000). Set PORT to use another port. Run **npm test** for six tests covering data quality, comparisons, daily imports and simulations.
 
-The public version generates 30 days of synthetic data across eight fictional services. To use the assignment data, put the original `service-usage.json` beside `server.js` and restart. Git ignores the input file. Only use trusted local data. The server listens on loopback.
+![Pulse dashboard](overview.png)
 
-The [live demo](https://pulse-service-overview.vercel.app) runs on Vercel with the synthetic data. There, Vercel serves `public/` as static files and `api/usage.js` answers `GET /api/usage`. `server.js` is only used locally, and both share `usage.js`.
+## Daily workflow
 
-![Dashboard showing the generated demo](overview.png)
+1. Explore the synthetic demo or drag **example.json** into the blue upload area. Uploads stay in this browser tab. A new file replaces the current snapshot by default.
+2. For incremental reports, select **Merge into current data** before uploading the next day. Matching service-days are replaced. A new event overrides an old note. An omitted event keeps the existing note. Merging is disabled for synthetic demo data.
+3. Open **Data quality** to review coverage, duplicate rows, missing days, updates and excluded measurements. Invalid JSON, dates or counts leave the previous view intact.
+4. Filter by service and date. Switch metrics or use the arrow keys on the chart. Purple markers show events. Expand **Events** to add or edit one note per service-day. Clear a note and save to remove it.
+5. **Download cleaned JSON** before refreshing or leaving. This saves all cleaned rows and notes, including those outside the filters. Reopen this file next time before merging new data. For automatic local startup, put it beside server.js as service-usage.json and restart. Keep private data out of deployments.
 
-## Morning review
+## Input
 
-In the demo, inventory's error rate climbs from 0.54% to 2.85% in the latest week. Choose **Inspect inventory** to check when it started. Switch the trend to requests to see whether volume changed at the same time.
+Use a JSON array like [example.json](example.json). Each row needs a real YYYY-MM-DD date, service, region and integer counts with 0 ≤ errors ≤ requests. Use one region per service. Optional fields are p95_ms, cost_usd and event (up to 160 characters). Unrecognized fields are omitted from exports. Upload limits are 5 MB, 366 calendar days, 100 services and 10,000 service-days.
 
-- Service and inclusive date filters update the whole dashboard. Search narrows the sortable breakdown. Select a service name to focus the page.
-- Requests show volume. Error rate divides total errors by total requests. Known cost sums nonnegative reported values in cents. Peak p95 is the highest reported daily p95, since daily percentiles cannot establish a range-wide percentile.
-- The comparison ranks services by the increase in error rate in percentage points (pp). It compares the last seven selected days with the preceding seven, shortening both windows equally for shorter ranges. Incomplete windows are skipped. An increase of at least 0.50 pp triggers the alert.
+Service names are trimmed and lowercased. Within one file, the first canonical lowercase row wins a duplicate. Missing or negative costs and latencies become null. Missing reports create gaps, never zeros. Coverage assumes every service reports every day between the earliest and latest dates.
 
-## How it works
+## Reading the results
 
-The Node server loads the snapshot once. `GET /api/usage` returns cleaned rows, dates, services, coverage and quality notes. Filtering and aggregation run in the browser for this small dataset. The expected input is a JSON array of daily records with `date` (YYYY-MM-DD), `service`, `region`, `requests`, `errors`, `p95_ms` and `cost_usd`. The view assumes one region per service and at least one report on each date within a single year.
+- The morning report ranks changes in traffic-weighted error rate. It compares adjacent windows of up to seven days each, skipping incomplete windows and windows without traffic. An increase of 0.50 percentage points triggers a flag. Estimated extra errors compare current failures with what the previous rate would imply at current volume. Event timing alone does not establish a cause.
+- The simulator applies the target error rate to all reported traffic in the selection, rounding projected errors to the nearest whole number. It leaves the original metrics unchanged.
+- Known cost sums reported amounts rounded to cents. Peak p95 is the highest daily p95. Asterisks and hollow chart points indicate partial data.
 
-`clean.js` handles the rough edges found during review. `demo.js` creates independent examples of the same cases.
-
-| Issue | Decision |
-| --- | --- |
-| Duplicate | Count each date, normalized service and region once. |
-| Case variant conflicts with an existing record | Prefer the canonical lowercase spelling. Flag the conflict without guessing which service it represents. |
-| Missing service-day | Mark totals partial. Avoid filling missing values with zeros. |
-| Negative cost | Omit that cost until a possible credit is confirmed. Keep traffic and latency. |
-| Missing p95 | Preserve null and use only available measurements for the peak. |
-
-Asterisks flag partial coverage. Hollow chart points indicate partial days. Missing values break the line. Data notes cover the full snapshot.
-
-## Verification and next change
-
-Run `npm test` for four regression tests covering cleaning, weighted rates and trend detection. I also checked filtering, metric switching, a missing-cost day, table search and the notes dialog in Chrome, and checked desktop and mobile widths.
-
-Next I would agree on service-specific error budgets with the operations lead. The current uniform threshold can miss small regressions in critical services.
+The local server listens on loopback. On Vercel, api/usage.js serves the initial snapshot. Browser uploads and the server use the same cleaner in public/clean.js.
