@@ -8,6 +8,10 @@ Run **npm start** from this folder and open [Pulse](http://127.0.0.1:3000). Set 
 
 ![Pulse dashboard](overview.png)
 
+## Morning heads-up
+
+Open [Pulse online](https://pulse-service-three.vercel.app/) or run locally. Click **Morning heads-up** beside Service overview to see all flagged services, estimated excess errors, coverage, the latest five events and a next step for the selected dates and services. Use **Copy report** for a text summary.
+
 ## Daily workflow
 
 1. Explore the synthetic demo or drag **example.json** into the blue upload area. Uploads stay in this browser tab. A new file replaces the current snapshot by default.
