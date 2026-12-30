@@ -446,3 +446,21 @@ dialog p {
 #eventForm[hidden] { display: none; }
 
 .filters[hidden] { display: none; }
+
+.titleRow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 8px; }
+.titleRow h1 { margin: 0; }
+#headsUp, #copyReport {
+  background: var(--blue);
+  color: white;
+  border-radius: 9px;
+  padding: 10px 15px;
+  font-weight: 600;
+}
+#headsUp:hover, #copyReport:hover { background: #2046cf; }
+#brief { width: min(590px, 94vw); overflow-wrap: anywhere; }
+#brief h2 { font-size: 23px; }
+#brief h3 { font-size: 16px; margin: 18px 0 7px; }
+#brief p { margin: 5px 0 10px; color: #45577a; }
+#brief #period { color: var(--muted); }
+#reportBody { border-top: 1px solid var(--line); }
+#copyReport { margin-top: 18px; }

@@ -40,7 +40,10 @@
       <p id="error" role="alert"></p>
       <section class="row heading">
         <div>
-          <h1>Service overview</h1>
+          <div class="titleRow">
+            <h1>Service overview</h1>
+            <button id="headsUp" disabled aria-haspopup="dialog">Morning heads-up</button>
+          </div>
           <div id="scope">Loading usage…</div>
         </div>
         <div class="row filters" hidden>
@@ -127,6 +130,15 @@
         </article>
       </div>
     </main>
+    <dialog id="brief" aria-labelledby="briefTitle">
+      <div class="row">
+        <h2 id="briefTitle">Morning heads-up</h2>
+        <form method="dialog"><button class="close" aria-label="Close report">×</button></form>
+      </div>
+      <p id="period"></p>
+      <div id="reportBody"></div>
+      <button id="copyReport">Copy report</button>
+    </dialog>
     <dialog id="quality">
       <div class="row">
         <h2>Data quality</h2>

@@ -95,7 +95,7 @@ function attention() {
   const comparisons = watchlist(rows, dates)
   const change = comparisons[0]
   const alert = change?.delta >= 0.5
-  let content = '<h2>Morning report</h2>'
+  let content = '<h2>Error rate comparison</h2>'
   if (!change)
     content +=
       rows.length ? '<p>' + number(totals(rows).errors) + ' reported errors. Compare two complete days with traffic to spot a change.</p>' : '<p>No reports in this selection. Check data quality.</p>'
@@ -403,6 +403,7 @@ function show(snapshot, label) {
   }
   $('summary').textContent = [...counts].map(([type, n]) => type + ': ' + n).join(' · ') || 'No issues found.'
   $('count').textContent = data.issues.length
+  $('headsUp').disabled = false
   $('notes').disabled = $('save').disabled = false
   document.querySelector('.filters').hidden = false
   $('dashboard').hidden = false
@@ -476,3 +477,66 @@ async function init() {
 init().catch(() => {
   if (!data) $('scope').textContent = 'Unable to load usage. Upload JSON to begin.'
 })
+
+// Build on demand so the brief always reflects the current file and filters.
+$('headsUp').onclick = () => {
+  const body = $('reportBody')
+  body.replaceChildren()
+  $('period').textContent = [data.demo ? 'Demo' : 'Service usage',
+    service.value || 'All services', from === to ? from : from + ' to ' + to].join(' · ')
+  function line(tag, text) {
+    const el = document.createElement(tag)
+    el.textContent = text
+    body.append(el)
+  }
+  const expected = dates.length * services.length
+  const sums = totals(rows, expected)
+  const comparisons = watchlist(rows, dates)
+  const flagged = comparisons.filter(c => c.delta >= 0.5)
+  line('h3', !comparisons.length ? 'No comparable periods'
+    : !flagged.length ? 'No alerts among comparable services'
+    : flagged.length === 1 ? '1 service needs attention' : flagged.length + ' services need attention')
+  if (!comparisons.length)
+    line('p', 'Compare at least two consecutive days with complete reports and traffic. Merge a prior report if needed.')
+  else {
+    const size = comparisons[0].size
+    const window = dates.slice(-size)
+    line('p', 'Last ' + days(size) + ' vs. previous ' + days(size) + ' · ' +
+      comparisons.length + ' of ' + services.length + ' compared · Alert threshold +0.50 pp')
+    for (const c of flagged) {
+      const current = totals(rows.filter(r => r.service === c.name && window.includes(r.date)))
+      const extra = simulate(current.requests, current.errors, c.before).avoided
+      line('p', c.name + ' · ' + percent(c.before) + ' → ' + percent(c.after) +
+        ' (+' + c.delta.toFixed(2) + ' pp). ' + number(extra) +
+        ' estimated extra failures at the latest traffic volume.')
+    }
+  }
+  line('h3', 'Selected period')
+  line('p', rows.length ? number(sums.requests) + ' requests · ' + number(sums.errors) +
+    ' errors (' + format('rate', sums.rate) + ') · ' + format('cost', sums.cost) + ' known cost'
+    : 'No reports in this selection.')
+  line('p', rows.length + ' of ' + expected + ' records received · ' +
+    (rows.length - sums.knownCosts) + ' missing costs · ' +
+    rows.filter(r => r.p95_ms == null).length + ' missing latency values')
+  const events = rows.filter(r => r.event).sort((a,b) => b.date.localeCompare(a.date))
+  if (events.length) {
+    line('h3', 'Recent events')
+    for (const r of events.slice(0, 5))
+      line('p', r.date + ' · ' + r.service + ' · ' + r.event)
+  }
+  line('h3', 'Next step')
+  line('p', flagged.length ? 'Inspect ' + flagged[0].name + ' first. Compare the error trend with traffic and deployment times before assigning a cause.'
+    : sums.partial || sums.missingCost || sums.missingLatency ? 'Check Data quality for gaps before relying on totals.'
+    : comparisons.length ? 'Check again after the next daily upload.' : 'Add another day with traffic to compare error rates.')
+  $('copyReport').textContent = 'Copy report'
+  $('brief').showModal()
+}
+$('copyReport').onclick = async () => {
+  const text = ['Morning heads-up', $('period').textContent, $('reportBody').innerText].join('\n')
+  try {
+    await navigator.clipboard.writeText(text)
+    $('copyReport').textContent = 'Copied'
+  } catch {
+    $('copyReport').textContent = 'Select report text to copy manually'
+  }
+}
