@@ -37,3 +37,8 @@ export function watchlist(rows, dates) {
   }
   return changes.sort((a, b) => b.delta - a.delta)
 }
+
+export function simulate(requests, errors, target) {
+  const projected = Math.round(requests * target / 100)
+  return { projected, avoided: errors - projected }
+}

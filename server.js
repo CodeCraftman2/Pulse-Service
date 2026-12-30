@@ -6,6 +6,7 @@ const read = (path) => readFileSync(new URL(path, import.meta.url))
 const files = new Map([
   ['/', 'text/html'],
   ['/app.js', 'text/javascript'],
+  ['/clean.js', 'text/javascript'],
   ['/metrics.js', 'text/javascript'],
   ['/style.css', 'text/css'],
 ])
