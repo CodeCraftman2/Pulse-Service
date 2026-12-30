@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Service overview · Pulse</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap row">
+        <div class="brand">
+          <svg width="33" height="33" viewBox="0 0 36 36" aria-hidden="true">
+            <rect width="36" height="36" rx="10" fill="#315cf6" />
+            <path
+              d="M5 19h7l4-11 5 20 4-12 2 3h4"
+              fill="none"
+              stroke="white"
+              stroke-width="2.6"
+              stroke-linejoin="round"
+              stroke-linecap="round"
+            /></svg
+          >Pulse
+        </div>
+        <span class="divider"></span><span class="sub">Operations console</span>
+        <button id="notes" class="plain" disabled>
+          Data notes <b id="count"></b>
+        </button>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="row heading">
+        <div>
+          <h1>Service overview</h1>
+          <div id="scope">Loading usage…</div>
+        </div>
+        <div class="row filters">
+          <select id="service" class="control" aria-label="Filter by service">
+            <option value="">All services</option>
+          </select>
+          <input
+            id="start"
+            class="control"
+            type="date"
+            aria-label="Start date"
+            required
+          />
+          <input
+            id="end"
+            class="control"
+            type="date"
+            aria-label="End date"
+            required
+          />
+          <button id="reset" class="plain">Full range</button>
+        </div>
+      </section>
+      <div id="dashboard" hidden>
+        <section id="cards"></section>
+        <section class="middle">
+          <article class="trend">
+            <div class="row">
+              <h2>Daily trend</h2>
+              <div id="tabs"></div>
+            </div>
+            <div
+              id="plot"
+              tabindex="0"
+              role="group"
+              aria-label="Daily values, use left and right arrows to inspect"
+            ></div>
+          </article>
+          <article id="watch"></article>
+        </section>
+        <article class="breakdown">
+          <div class="row">
+            <h2>Service breakdown</h2>
+            <input
+              id="query"
+              class="control"
+              type="search"
+              aria-label="Search service table"
+              placeholder="Search services"
+            />
+          </div>
+          <div class="scroll">
+            <table>
+              <thead></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <footer>
+            * Partial data. Open Data notes for details. Peak p95 is the highest
+            reported daily p95.
+          </footer>
+        </article>
+      </div>
+    </main>
+    <dialog id="quality">
+      <div class="row">
+        <h2>Data notes</h2>
+        <form method="dialog">
+          <button class="close" aria-label="Close">×</button>
+        </form>
+      </div>
+      <p id="coverage"></p>
+      <div id="issues"></div>
+    </dialog>
+  </body>
+</html>
